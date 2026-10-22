@@ -44,6 +44,7 @@ RUN pnpm --filter @shared/cache-store build
 RUN pnpm --filter @shared/state-store build
 RUN pnpm --filter @shared/timer build
 RUN pnpm --filter @shared/logger build
+RUN pnpm --filter @shared/otel build
 RUN pnpm --filter @shared/grpc-client-manager build
 RUN pnpm --filter @shared/errors proto:generate
 RUN pnpm --filter @shared/errors build
