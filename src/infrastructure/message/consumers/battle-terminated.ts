@@ -4,13 +4,13 @@ import logger from "@shared/logger";
 import BattleTerminateUseCase from "../../../application/use-cases/battle/battle-terminate";
 import BattleId from "../../../domain/battle/value-objects/battle-id.vo";
 
-export class BattleTerminatedConsumer implements UseCaseInterface<battleProto.TracedBattleId> {
+export class BattleTerminatedConsumer implements UseCaseInterface<{battleId: string}> {
     constructor(
         private readonly terminateUseCase: BattleTerminateUseCase,
     ) {
     }
 
-    async execute(topic: string, partition: number, message: battleProto.TracedBattleId): Promise<void> {
+    async execute(topic: string, partition: number, message: {battleId: string}): Promise<void> {
         // logger.log(message);
         try {
             await this.terminateUseCase.execute(new BattleId(message.battleId));
