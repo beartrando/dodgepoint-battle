@@ -14,12 +14,12 @@ COPY package.json ./
 COPY pnpm-workspace.yaml ./
 COPY tsconfig.base.json ./
 
-COPY services/battle/package*.json ./services/battle/
-COPY services/battle/jest.config.js ./services/battle/
-COPY services/battle/jest.setup.ts ./services/battle/
-COPY services/battle/tsconfig.json ./services/battle/
-COPY services/battle/jest.setup.ts ./services/battle/
-COPY services/battle/src ./services/battle/src/
+COPY services/server/battle/package*.json ./services/server/battle/
+COPY services/server/battle/jest.config.js ./services/server/battle/
+COPY services/server/battle/jest.setup.ts ./services/server/battle/
+COPY services/server/battle/tsconfig.json ./services/server/battle/
+COPY services/server/battle/jest.setup.ts ./services/server/battle/
+COPY services/server/battle/src ./services/server/battle/src/
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -38,7 +38,7 @@ FROM base AS deps
 RUN pnpm fetch
 RUN pnpm install --offline --frozen-lockfile --ignore-scripts
 
-RUN mkdir -p ./services/battle/src/contracts/proto
+RUN mkdir -p ./services/server/battle/src/contracts/proto
 RUN pnpm --filter battle proto:generate
 
 RUN pnpm --filter @shared/logger build
@@ -58,7 +58,7 @@ RUN pnpm --filter battle prisma:generate
 # ---------- DEV ----------
 FROM deps AS dev
 
-COPY services/battle/tsconfig.test.json ./services/battle/
+COPY services/server/battle/tsconfig.test.json ./services/server/battle/
 
 ENV NODE_ENV=development
 
@@ -128,6 +128,6 @@ RUN printf "%s\n" "$VERSION" > VERSION
 
 LABEL org.opencontainers.image.version="$VERSION"
 
-WORKDIR /usr/src/app/services/battle
+WORKDIR /usr/src/app/services/server/battle
 
 CMD ["pnpm", "--filter", "battle", "migrate:deploy"]
