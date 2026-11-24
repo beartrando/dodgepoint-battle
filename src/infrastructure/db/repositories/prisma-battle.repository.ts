@@ -6,6 +6,8 @@ import BattleDbMapper from "../mappers/battle.mapper";
 import BattleId from "../../../domain/battle/value-objects/battle-id.vo";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 
+const INCLUDE = {participants: true} as const;
+
 export class PrismaBattleRepository implements BattleRepository {
 
     constructor(
@@ -21,6 +23,7 @@ export class PrismaBattleRepository implements BattleRepository {
             where: {
                 id: id.value,
             },
+            include: INCLUDE,
         });
 
         if (!battle) {
@@ -43,6 +46,7 @@ export class PrismaBattleRepository implements BattleRepository {
                     in: ids.map((id: BattleId) => id.value),
                 },
             },
+            include: INCLUDE,
         });
 
         return battles.map(BattleDbMapper.toDomain);
@@ -53,18 +57,30 @@ export class PrismaBattleRepository implements BattleRepository {
     ): Promise<BattleEntity> {
 
         const battleDb = BattleDbMapper.toPersistence(battle);
+        const participants = BattleDbMapper.participantsToPersistence(battle);
         const {
             id,
+            createdAt,
             ...update
         } = battleDb;
 
-        // logger.log(battleDb);
+        // Статистика участников заменяется целиком последним состоянием.
         const result = await this.prisma.battle.upsert({
             where: {
                 id: battleDb.id,
             },
-            create: battleDb,
-            update,
+            create: {
+                ...battleDb,
+                participants: {create: participants},
+            },
+            update: {
+                ...update,
+                participants: {
+                    deleteMany: {},
+                    create: participants,
+                },
+            },
+            include: INCLUDE,
         });
 
         return BattleDbMapper.toDomain(result);
@@ -89,6 +105,7 @@ export class PrismaBattleRepository implements BattleRepository {
             orderBy: {
                 updatedAt: "asc",
             },
+            include: INCLUDE,
         });
 
         return battles.map(BattleDbMapper.toDomain);
@@ -109,6 +126,7 @@ export class PrismaBattleRepository implements BattleRepository {
                     ],
                 },
             },
+            include: INCLUDE,
         });
 
         if (battles.length === 0) {
@@ -144,6 +162,7 @@ export class PrismaBattleRepository implements BattleRepository {
             where: {
                 id: battleId.value,
             },
+            include: INCLUDE,
         });
 
         if (!battle) {
@@ -163,6 +182,7 @@ export class PrismaBattleRepository implements BattleRepository {
                     has: profileId.value,
                 },
             },
+            include: INCLUDE,
         });
 
         if (!battle) {
@@ -183,6 +203,7 @@ export class PrismaBattleRepository implements BattleRepository {
                     },
                 },
             },
+            include: INCLUDE,
         });
 
         if (!battle) {

@@ -9,12 +9,6 @@ datasource db {
   directUrl = env("DATABASE_DIRECT_URL")
 }
 
-enum BattleCellValue {
-  X
-  O
-  EMPTY
-}
-
 enum BattleStatus {
   Created
   Matched
@@ -25,15 +19,34 @@ enum BattleStatus {
   TimeOut
 }
 
+enum ParticipantState {
+  Active
+  Eliminated
+  Left
+}
+
+// История битвы: итог и статистика участников. Состояние арены не хранится.
 model Battle {
-  id         String            @id @default(uuid())
-  playerIds  String[]          @map("player_ids")
-  board      BattleCellValue[] @map("board")
-  status     BattleStatus      @map("status")
-  winnerId   String?           @map("winner_id")
-  lastMoveAt DateTime?         @default(now()) @map("last_move_at")
-  createdAt  DateTime          @default(now()) @map("created_at")
-  updatedAt  DateTime          @updatedAt @map("updated_at")
+  id           String              @id @default(uuid())
+  playerIds    String[]            @map("player_ids")
+  status       BattleStatus        @map("status")
+  winnerId     String?             @map("winner_id")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  finishedAt   DateTime?           @map("finished_at")
+  participants BattleParticipant[]
 
   @@map("battles")
+}
+
+// Статистика участника на момент последнего обновления битвы.
+model BattleParticipant {
+  battleId  String           @map("battle_id")
+  profileId String           @map("profile_id")
+  state     ParticipantState @map("state")
+  lives     Int              @map("lives")
+  battle    Battle           @relation(fields: [battleId], references: [id], onDelete: Cascade)
+
+  @@id([battleId, profileId])
+  @@map("battle_participants")
 }

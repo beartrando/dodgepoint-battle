@@ -1,31 +1,35 @@
-import Board from "./value-objects/battle-board.vo";
 import BattlePlayerIds from "./value-objects/battle-player-ids.vo";
 import BattleStatus from "./value-objects/battle-status.vo";
 import BattleStatusEnum from "./enums/battle-status.enum";
 import BattleId from "./value-objects/battle-id.vo";
 import ProfileId from "../profile/value-objects/profile-id.vo";
+import BattleParticipantResult from "./value-objects/battle-participant-result.vo";
 
 export type BattleEntityProps = {
     id?: BattleId;
     playerIds: BattlePlayerIds;
-    board?: Board;
     status?: BattleStatus;
     winnerId?: ProfileId | null;
-    lastMoveAt?: Date | null;
+    participants?: BattleParticipantResult[];
     createdAt?: Date;
     updatedAt?: Date;
+    finishedAt?: Date | null;
 };
 
+/**
+ * Запись истории битвы: итог (статус, победитель, время начала и конца)
+ * и статистика участников. Состояние арены не хранится.
+ */
 export class BattleEntity {
     constructor(
         readonly id: BattleId,
         readonly playerIds: BattlePlayerIds,
-        readonly board: Board,
         public status: BattleStatus,
         readonly winnerId: ProfileId | null,
-        readonly lastMoveAt: Date | null,
+        readonly participants: BattleParticipantResult[],
         readonly createdAt: Date,
         readonly updatedAt: Date,
+        public finishedAt: Date | null,
     ) {
     }
 
@@ -35,12 +39,12 @@ export class BattleEntity {
         return new BattleEntity(
             props.id ?? BattleId.create(),
             props.playerIds,
-            props.board ?? Board.empty(),
             props.status ?? new BattleStatus(BattleStatusEnum.Created),
             props.winnerId ?? null,
-            props.lastMoveAt ?? null,
+            props.participants ?? [],
             props.createdAt ?? now,
             props.updatedAt ?? now,
+            props.finishedAt ?? null,
         );
     }
 
@@ -48,13 +52,15 @@ export class BattleEntity {
         return BattleEntity.create({playerIds: new BattlePlayerIds([profileId])});
     }
 
-    cancel(): BattleEntity {
+    cancel(now: Date = new Date()): BattleEntity {
         this.status = BattleStatus.create(BattleStatusEnum.Cancelled);
+        this.finishedAt = this.finishedAt ?? now;
         return this;
     }
 
-    timeout(): BattleEntity {
+    timeout(now: Date = new Date()): BattleEntity {
         this.status = BattleStatus.create(BattleStatusEnum.TimeOut);
+        this.finishedAt = this.finishedAt ?? now;
         return this;
     }
 
