@@ -5,6 +5,11 @@ import BattleEntity from "../../../domain/battle/battle.entity";
 import BattleDbMapper from "../mappers/battle.mapper";
 import BattleId from "../../../domain/battle/value-objects/battle-id.vo";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
+import DomainBattleStatus from "../../../domain/battle/value-objects/battle-status.vo";
+import BattleStatusMapper from "../mappers/battle/status.mapper";
+
+const toDbStatuses = (status: DomainBattleStatus): BattleStatus[] =>
+    status.overwritableStatuses().map(value => BattleStatusMapper.toPersistence(new DomainBattleStatus(value)));
 
 const INCLUDE = {participants: true} as const;
 
@@ -84,6 +89,73 @@ export class PrismaBattleRepository implements BattleRepository {
         });
 
         return BattleDbMapper.toDomain(result);
+    }
+
+    async saveByStatusPriority(
+        battle: BattleEntity,
+    ): Promise<BattleEntity | null> {
+        const battleDb = BattleDbMapper.toPersistence(battle);
+        const participants = BattleDbMapper.participantsToPersistence(battle);
+        const {
+            id,
+            createdAt,
+            ...update
+        } = battleDb;
+
+        const result = await this.prisma.$transaction(async tx => {
+            // UPDATE ... WHERE status IN (...) берёт блокировку строки и перепроверяет
+            // условие — конкурентная запись финального статуса не будет затёрта.
+            const {count} = await tx.battle.updateMany({
+                where: {id, status: {in: toDbStatuses(battle.status)}},
+                data: update,
+            });
+
+            if (count) {
+                await tx.battleParticipant.deleteMany({where: {battleId: id}});
+                await tx.battleParticipant.createMany({
+                    data: participants.map(participant => ({...participant, battleId: id})),
+                });
+
+                return tx.battle.findUnique({where: {id}, include: INCLUDE});
+            }
+
+            if (await tx.battle.findUnique({where: {id}, select: {id: true}})) {
+                return null;
+            }
+
+            return tx.battle.create({
+                data: {...battleDb, participants: {create: participants}},
+                include: INCLUDE,
+            });
+        });
+
+        return result ? BattleDbMapper.toDomain(result) : null;
+    }
+
+    async changeStatusByPriority(
+        id: BattleId,
+        status: DomainBattleStatus,
+        now: Date,
+    ): Promise<BattleEntity | null> {
+        const result = await this.prisma.$transaction(async tx => {
+            const {count} = await tx.battle.updateMany({
+                where: {id: id.value, status: {in: toDbStatuses(status)}},
+                data: {status: BattleStatusMapper.toPersistence(status)},
+            });
+
+            if (!count) {
+                return null;
+            }
+
+            await tx.battle.updateMany({
+                where: {id: id.value, finishedAt: null},
+                data: {finishedAt: now},
+            });
+
+            return tx.battle.findUnique({where: {id: id.value}, include: INCLUDE});
+        });
+
+        return result ? BattleDbMapper.toDomain(result) : null;
     }
 
     async findStale(
