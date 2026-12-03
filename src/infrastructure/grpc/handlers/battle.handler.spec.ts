@@ -9,6 +9,9 @@ import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import type BattleGetUseCase from "../../../application/use-cases/battle/battle-get";
 import type BattleGetManyUseCase from "../../../application/use-cases/battle/battle-get-many";
 import * as battleProto from "../../../contracts/proto/battle";
+import type BattleRepository from "../../../domain/battle/battle.repository";
+import type BattleFindActiveUseCase from "../../../application/use-cases/battle/battle-find-active";
+import BattleProtoMapper from "../mappers/battle.proto.mapper";
 
 function makeBattle(id: string, status: BattleStatusEnum): BattleEntity {
     return BattleEntity.create({
@@ -27,10 +30,19 @@ function buildHandler(battles: BattleEntity[]) {
         execute: jest.fn().mockResolvedValue(battles),
     } as unknown as BattleGetManyUseCase;
 
+    const repository = {
+        findById: jest.fn(async (id: BattleId) => battles.find(b => b.id.equals(id)) ?? null),
+    } as unknown as BattleRepository;
+
+    const findActiveUseCase = {
+        execute: jest.fn().mockResolvedValue(battles[0] ?? null),
+    } as unknown as BattleFindActiveUseCase;
+
     return {
-        handler: new BattleHandler(getUseCase, getManyUseCase),
+        handler: new BattleHandler(getUseCase, getManyUseCase, repository, findActiveUseCase),
         getUseCase,
         getManyUseCase,
+        findActiveUseCase,
     };
 }
 
@@ -115,5 +127,71 @@ describe("BattleHandler.get", () => {
 
         expect(err).toMatchObject({code: grpc.status.INTERNAL});
         expect(response).toBeNull();
+    });
+});
+
+describe("BattleHandler: свойства битвы", () => {
+    const withProperties = () => BattleEntity.create({
+        id: new BattleId("battle-1"),
+        playerIds: new BattlePlayerIds([new ProfileId("p1"), new ProfileId("p2")]),
+        status: BattleStatus.create(BattleStatusEnum.Started),
+        map: {width: 2000, height: 2000},
+        createdAt: new Date("2026-12-03T10:00:00Z"),
+    });
+
+    const call = async (method: "getProperties" | "findActiveProperties", handler: BattleHandler, request: object) => {
+        const callback = jest.fn();
+
+        await handler[method]({request} as never, callback);
+
+        return callback.mock.calls[0];
+    };
+
+    test("getProperties отдаёт свойства битвы", async () => {
+        const {handler} = buildHandler([withProperties()]);
+
+        const [err, response] = await call("getProperties", handler, {battleId: "battle-1"});
+
+        expect(err).toBeNull();
+        expect(response.properties).toMatchObject({
+            id: "battle-1",
+            status: battleProto.BattleStatus.STARTED,
+            playerIds: ["p1", "p2"],
+            map: {width: 2000, height: 2000},
+        });
+    });
+
+    test("getProperties для неизвестной битвы — пустой ответ, не ошибка", async () => {
+        const {handler} = buildHandler([]);
+
+        const [err, response] = await call("getProperties", handler, {battleId: "missing"});
+
+        expect(err).toBeNull();
+        expect(response.properties).toBeUndefined();
+    });
+
+    test("findActiveProperties ищет по игроку и битве", async () => {
+        const {handler, findActiveUseCase} = buildHandler([withProperties()]);
+
+        const [err, response] = await call("findActiveProperties", handler, {profileId: "p1", battleId: "battle-1"});
+
+        expect(err).toBeNull();
+        expect(response.properties.id).toBe("battle-1");
+        expect(findActiveUseCase.execute).toHaveBeenCalledWith(new ProfileId("p1"), new BattleId("battle-1"));
+    });
+
+    test("свойства из Kafka: карта пустая, пока битва не в engine; даты из JSON-строк", () => {
+        const fromMatchmaking = BattleProtoMapper.fromProperties({
+            id: "battle-1",
+            status: battleProto.BattleStatus.MATCHED,
+            playerIds: ["p1", "p2"],
+            botIds: [],
+            createdAt: "2026-12-03T10:00:00.000Z" as never,
+        } as battleProto.BattleProperties);
+
+        expect(fromMatchmaking.map).toBeNull();
+        expect(fromMatchmaking.createdAt).toEqual(new Date("2026-12-03T10:00:00.000Z"));
+        expect(fromMatchmaking.status.value).toBe(BattleStatusEnum.Matched);
+        expect(BattleProtoMapper.toProperties(fromMatchmaking).map).toBeUndefined();
     });
 });

@@ -27,6 +27,10 @@ import BattleTimeoutSweepUseCase from "../application/use-cases/battle/battle-ti
 import {TimerCallbackFactoryHolder, TimerService} from "@shared/timer";
 import BattleTimeoutCallbackFactory from "../infrastructure/timer/callbacks/battle-timeout-callback-factory";
 import timeoutConfig from "../infrastructure/timer/config/config";
+import BattlePropertiesUpdateUseCase from "../application/use-cases/battle/battle-properties-update";
+import BattlePropertiesConsumer from "../infrastructure/message/consumers/battle-properties";
+import MatchmakingMatchedConsumer from "../infrastructure/message/consumers/matchmaking-matched";
+import BattleFindActiveUseCase from "../application/use-cases/battle/battle-find-active";
 
 
 function buildApplication() {
@@ -53,6 +57,21 @@ function buildApplication() {
     messageService.addConsumer(
         messageConsumersConfig.battleTerminated,
         battleTerminatedConsumer.execute.bind(battleTerminatedConsumer)
+    );
+
+    // Свойства битвы: рождаются в matchmaking, дальше их раз в секунду публикует engine
+    const propertiesUseCase = new BattlePropertiesUpdateUseCase(battleRepository);
+    const battlePropertiesConsumer = new BattlePropertiesConsumer(propertiesUseCase);
+    const matchmakingMatchedConsumer = new MatchmakingMatchedConsumer(propertiesUseCase);
+
+    messageService.addConsumer(
+        messageConsumersConfig.battleProperties,
+        battlePropertiesConsumer.execute.bind(battlePropertiesConsumer)
+    );
+
+    messageService.addConsumer(
+        messageConsumersConfig.matchmakingMatched,
+        matchmakingMatchedConsumer.execute.bind(matchmakingMatchedConsumer)
     );
 
     const battleGetUseCase = new BattleGetUseCase(battleRepository);
@@ -87,6 +106,8 @@ function buildApplication() {
     const battleHandler = new BattleHandler(
         battleGetUseCase,
         battleGetManyUseCase,
+        battleRepository,
+        new BattleFindActiveUseCase(battleRepository),
     );
 
     const healthHandler = new HealthHandler(healthUseCase, statusUseCase, livezUseCase, readyzUseCase);

@@ -25,12 +25,16 @@ enum ParticipantState {
   Left
 }
 
-// История битвы: итог и статистика участников. Состояние арены не хранится.
+// Битва: свойства (BattleProperties — из matchmaking.matched и engine.battle_properties)
+// и статистика участников (из снимков engine.battle_updated). Состояние арены не хранится.
 model Battle {
   id           String              @id @default(uuid())
   playerIds    String[]            @map("player_ids")
+  botIds       String[]            @default([]) @map("bot_ids")
   status       BattleStatus        @map("status")
-  winnerId     String?             @map("winner_id")
+  // Карта арены; пусто, пока битва не в engine.
+  mapWidth     Float?              @map("map_width")
+  mapHeight    Float?              @map("map_height")
   createdAt    DateTime            @default(now()) @map("created_at")
   updatedAt    DateTime            @updatedAt @map("updated_at")
   finishedAt   DateTime?           @map("finished_at")
@@ -48,5 +52,6 @@ model BattleParticipant {
   battle    Battle           @relation(fields: [battleId], references: [id], onDelete: Cascade)
 
   @@id([battleId, profileId])
+  @@index([profileId, state])
   @@map("battle_participants")
 }

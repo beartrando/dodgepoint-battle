@@ -5,11 +5,18 @@ import BattleId from "./value-objects/battle-id.vo";
 import ProfileId from "../profile/value-objects/profile-id.vo";
 import BattleParticipantResult from "./value-objects/battle-participant-result.vo";
 
+/** Карта арены (размер задаёт engine). */
+export type BattleMapSize = {
+    width: number;
+    height: number;
+};
+
 export type BattleEntityProps = {
     id?: BattleId;
     playerIds: BattlePlayerIds;
+    botIds?: ProfileId[];
     status?: BattleStatus;
-    winnerId?: ProfileId | null;
+    map?: BattleMapSize | null;
     participants?: BattleParticipantResult[];
     createdAt?: Date;
     updatedAt?: Date;
@@ -17,15 +24,17 @@ export type BattleEntityProps = {
 };
 
 /**
- * Запись истории битвы: итог (статус, победитель, время начала и конца)
- * и статистика участников. Состояние арены не хранится.
+ * Битва: свойства (состав, боты, статус, карта, время начала и конца) и статистика
+ * участников по последнему снимку engine. Состояние арены не хранится.
  */
 export class BattleEntity {
     constructor(
         readonly id: BattleId,
         readonly playerIds: BattlePlayerIds,
+        readonly botIds: ProfileId[],
         public status: BattleStatus,
-        readonly winnerId: ProfileId | null,
+        /** Пусто, пока битва не в engine. */
+        readonly map: BattleMapSize | null,
         readonly participants: BattleParticipantResult[],
         readonly createdAt: Date,
         readonly updatedAt: Date,
@@ -39,17 +48,14 @@ export class BattleEntity {
         return new BattleEntity(
             props.id ?? BattleId.create(),
             props.playerIds,
+            props.botIds ?? [],
             props.status ?? new BattleStatus(BattleStatusEnum.Created),
-            props.winnerId ?? null,
+            props.map ?? null,
             props.participants ?? [],
             props.createdAt ?? now,
             props.updatedAt ?? now,
             props.finishedAt ?? null,
         );
-    }
-
-    static createNew(profileId: ProfileId): BattleEntity {
-        return BattleEntity.create({playerIds: new BattlePlayerIds([profileId])});
     }
 
     cancel(now: Date = new Date()): BattleEntity {

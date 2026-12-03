@@ -4,6 +4,7 @@ import UseCaseInterface from "../interfaces/use-case.interface";
 import BattleProtoMapper from "../../grpc/mappers/battle.proto.mapper";
 import logger from "@shared/logger";
 
+/** engine.battle_updated: снимок битвы — статус и статистика участников. */
 export class BattleUpdatedConsumer implements UseCaseInterface<battleProto.BattleObject> {
     constructor(
         private readonly updateUseCase: BattleUpdateUseCase,
@@ -12,12 +13,10 @@ export class BattleUpdatedConsumer implements UseCaseInterface<battleProto.Battl
 
     async execute(topic: string, partition: number, message: battleProto.BattleObject): Promise<void> {
         try {
-            // logger.log('battleUpdated');
-            // logger.log(message);
             if (!message.id) {
                 return;
             }
-            await this.updateUseCase.execute(BattleProtoMapper.toDomain(message));
+            await this.updateUseCase.execute(BattleProtoMapper.toSnapshot(message));
         } catch (error) {
             logger.error(`[Kafka] Failed to process message`, {
                 rawValue: message.id,
@@ -25,7 +24,6 @@ export class BattleUpdatedConsumer implements UseCaseInterface<battleProto.Battl
             });
         }
     }
-
 }
 
 export default BattleUpdatedConsumer;

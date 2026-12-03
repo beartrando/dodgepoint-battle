@@ -20,15 +20,17 @@ export class BattleDbMapper {
         return {
             id: battle.id.value,
             playerIds: battle.playerIds.value.map((id: ProfileId) => id.value),
+            botIds: battle.botIds.map(id => id.value),
             status: BattleStatusMapper.toPersistence(battle.status),
-            winnerId: battle.winnerId?.value ?? null,
+            mapWidth: battle.map?.width ?? null,
+            mapHeight: battle.map?.height ?? null,
             createdAt: battle.createdAt,
             finishedAt: battle.finishedAt,
         };
     }
 
-    static participantsToPersistence(battle: BattleEntity): BattleParticipantSaveData[] {
-        return battle.participants.map(participant => ({
+    static participantsToPersistence(participants: BattleParticipantResult[]): BattleParticipantSaveData[] {
+        return participants.map(participant => ({
             profileId: participant.profileId.value,
             state: ParticipantStateMapper.toPersistence(participant.state),
             lives: participant.lives,
@@ -39,8 +41,11 @@ export class BattleDbMapper {
         return BattleEntity.create({
             id: new BattleId(battle.id),
             playerIds: new BattlePlayerIds(battle.playerIds.map((id: string) => new ProfileId(id))),
+            botIds: battle.botIds.map(id => new ProfileId(id)),
             status: BattleStatusMapper.toDomain(battle.status),
-            winnerId: battle.winnerId ? new ProfileId(battle.winnerId) : null,
+            map: battle.mapWidth !== null && battle.mapHeight !== null
+                ? {width: battle.mapWidth, height: battle.mapHeight}
+                : null,
             participants: battle.participants.map(participant => BattleParticipantResult.create({
                 profileId: new ProfileId(participant.profileId),
                 state: ParticipantStateMapper.toDomain(participant.state),

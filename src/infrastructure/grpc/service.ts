@@ -51,6 +51,8 @@ export class GrpcService {
         this.server.addService(battleProto.BattleService, {
             get: this.battleHandler.get.bind(this.battleHandler),
             getMany: this.battleHandler.getMany.bind(this.battleHandler),
+            getProperties: this.battleHandler.getProperties.bind(this.battleHandler),
+            findActiveProperties: this.battleHandler.findActiveProperties.bind(this.battleHandler),
         });
     }
 
