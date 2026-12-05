@@ -31,6 +31,8 @@ model Battle {
   id           String              @id @default(uuid())
   playerIds    String[]            @map("player_ids")
   botIds       String[]            @default([]) @map("bot_ids")
+  // Кто сейчас в битве: принятые и подключившиеся, без вышедших и выбывших.
+  activePlayerIds String[]         @default([]) @map("active_player_ids")
   status       BattleStatus        @map("status")
   // Карта арены; пусто, пока битва не в engine.
   mapWidth     Float?              @map("map_width")

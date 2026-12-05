@@ -15,6 +15,7 @@ export type BattleEntityProps = {
     id?: BattleId;
     playerIds: BattlePlayerIds;
     botIds?: ProfileId[];
+    activePlayerIds?: ProfileId[];
     status?: BattleStatus;
     map?: BattleMapSize | null;
     participants?: BattleParticipantResult[];
@@ -32,6 +33,8 @@ export class BattleEntity {
         readonly id: BattleId,
         readonly playerIds: BattlePlayerIds,
         readonly botIds: ProfileId[],
+        /** Кто сейчас в битве (по последним свойствам). */
+        readonly activePlayerIds: ProfileId[],
         public status: BattleStatus,
         /** Пусто, пока битва не в engine. */
         readonly map: BattleMapSize | null,
@@ -49,6 +52,7 @@ export class BattleEntity {
             props.id ?? BattleId.create(),
             props.playerIds,
             props.botIds ?? [],
+            props.activePlayerIds ?? [],
             props.status ?? new BattleStatus(BattleStatusEnum.Created),
             props.map ?? null,
             props.participants ?? [],

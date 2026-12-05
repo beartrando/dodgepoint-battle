@@ -194,4 +194,22 @@ describe("BattleHandler: свойства битвы", () => {
         expect(fromMatchmaking.status.value).toBe(BattleStatusEnum.Matched);
         expect(BattleProtoMapper.toProperties(fromMatchmaking).map).toBeUndefined();
     });
+
+    test("bot_ids и active_player_ids проходят из свойств engine в ответ", () => {
+        const battle = BattleProtoMapper.fromProperties({
+            id: "battle-1",
+            status: battleProto.BattleStatus.STARTED,
+            playerIds: ["p1", "bot-1", "bot-2"],
+            botIds: ["bot-1", "bot-2"],
+            activePlayerIds: ["bot-1", "bot-2"],
+        } as battleProto.BattleProperties);
+
+        expect(battle.activePlayerIds.map(id => id.value)).toEqual(["bot-1", "bot-2"]);
+
+        const properties = BattleProtoMapper.toProperties(battle);
+
+        expect(properties.botIds).toEqual(["bot-1", "bot-2"]);
+        expect(properties.activePlayerIds).toEqual(["bot-1", "bot-2"]);
+        expect(properties.playerIds).toEqual(["p1", "bot-1", "bot-2"]);
+    });
 });

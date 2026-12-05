@@ -33,6 +33,7 @@ export class BattleProtoMapper {
             status: BattleStatusProtoMapper.toProto(battle.status),
             playerIds: battle.playerIds.value.map(id => id.value),
             botIds: battle.botIds.map(id => id.value),
+            activePlayerIds: battle.activePlayerIds.map(id => id.value),
             map: battle.map ? battleProto.BattleMap.create(battle.map) : undefined,
             createdAt: battle.createdAt,
             finishedAt: battle.finishedAt ?? undefined,
@@ -45,6 +46,7 @@ export class BattleProtoMapper {
             id: new BattleId(properties.id),
             playerIds: new BattlePlayerIds((properties.playerIds ?? []).map((id: string) => new ProfileId(id))),
             botIds: (properties.botIds ?? []).map((id: string) => new ProfileId(id)),
+            activePlayerIds: (properties.activePlayerIds ?? []).map((id: string) => new ProfileId(id)),
             status: BattleStatusProtoMapper.toDomain(properties.status),
             map: properties.map?.width && properties.map?.height
                 ? {width: properties.map.width, height: properties.map.height}
