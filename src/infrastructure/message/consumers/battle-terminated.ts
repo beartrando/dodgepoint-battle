@@ -10,7 +10,14 @@ export class BattleTerminatedConsumer implements UseCaseInterface<{battleId: str
     ) {
     }
 
-    async execute(topic: string, partition: number, message: {battleId: string}): Promise<void> {
+    async execute(topic: string, partition: number, messages: {battleId: string}[]): Promise<void> {
+        // по порядку: ошибка одного сообщения логируется и не мешает остальным
+        for (const message of messages) {
+            await this.handle(message);
+        }
+    }
+
+    private async handle(message: {battleId: string}): Promise<void> {
         // logger.log(message);
         try {
             await this.terminateUseCase.execute(new BattleId(message.battleId));
