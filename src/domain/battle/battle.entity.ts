@@ -4,6 +4,7 @@ import BattleStatusEnum from "./enums/battle-status.enum";
 import BattleId from "./value-objects/battle-id.vo";
 import ProfileId from "../profile/value-objects/profile-id.vo";
 import BattleParticipantResult from "./value-objects/battle-participant-result.vo";
+import BattleRatingRow from "./value-objects/battle-rating-row.vo";
 
 /** Карта арены (размер задаёт engine). */
 export type BattleMapSize = {
@@ -16,6 +17,7 @@ export type BattleEntityProps = {
     playerIds: BattlePlayerIds;
     botIds?: ProfileId[];
     activePlayerIds?: ProfileId[];
+    rating?: BattleRatingRow[];
     status?: BattleStatus;
     map?: BattleMapSize | null;
     participants?: BattleParticipantResult[];
@@ -35,6 +37,8 @@ export class BattleEntity {
         readonly botIds: ProfileId[],
         /** Кто сейчас в битве (по последним свойствам). */
         readonly activePlayerIds: ProfileId[],
+        /** Рейтинг битвы по последним свойствам engine (DODGEPOINT-19). */
+        readonly rating: BattleRatingRow[],
         public status: BattleStatus,
         /** Пусто, пока битва не в engine. */
         readonly map: BattleMapSize | null,
@@ -53,6 +57,7 @@ export class BattleEntity {
             props.playerIds,
             props.botIds ?? [],
             props.activePlayerIds ?? [],
+            props.rating ?? [],
             props.status ?? new BattleStatus(BattleStatusEnum.Created),
             props.map ?? null,
             props.participants ?? [],

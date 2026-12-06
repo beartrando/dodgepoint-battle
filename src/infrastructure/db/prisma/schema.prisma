@@ -33,6 +33,8 @@ model Battle {
   botIds       String[]            @default([]) @map("bot_ids")
   // Кто сейчас в битве: принятые и подключившиеся, без вышедших и выбывших.
   activePlayerIds String[]         @default([]) @map("active_player_ids")
+  // Рейтинг битвы (DODGEPOINT-19): [{profileId, hitsDealt, hitsTaken, eliminations}].
+  rating       Json                @default("[]") @map("rating")
   status       BattleStatus        @map("status")
   // Карта арены; пусто, пока битва не в engine.
   mapWidth     Float?              @map("map_width")

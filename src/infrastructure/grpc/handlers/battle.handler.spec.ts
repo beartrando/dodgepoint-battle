@@ -11,6 +11,7 @@ import type BattleGetManyUseCase from "../../../application/use-cases/battle/bat
 import * as battleProto from "../../../contracts/proto/battle";
 import type BattleRepository from "../../../domain/battle/battle.repository";
 import type BattleFindActiveUseCase from "../../../application/use-cases/battle/battle-find-active";
+import BattleDbMapper from "../../db/mappers/battle.mapper";
 import BattleProtoMapper from "../mappers/battle.proto.mapper";
 
 function makeBattle(id: string, status: BattleStatusEnum): BattleEntity {
@@ -211,5 +212,45 @@ describe("BattleHandler: свойства битвы", () => {
         expect(properties.botIds).toEqual(["bot-1", "bot-2"]);
         expect(properties.activePlayerIds).toEqual(["bot-1", "bot-2"]);
         expect(properties.playerIds).toEqual(["p1", "bot-1", "bot-2"]);
+    });
+    test("рейтинг из свойств engine сохраняется и отдаётся (DODGEPOINT-19)", () => {
+        const battle = BattleProtoMapper.fromProperties({
+            id: "battle-1",
+            status: battleProto.BattleStatus.STARTED,
+            playerIds: ["p1", "bot-1"],
+            rating: [
+                {profileId: "p1", hitsDealt: 3, hitsTaken: 1, eliminations: 1},
+                {profileId: "bot-1", hitsDealt: 1, hitsTaken: 3, eliminations: 0},
+            ],
+        } as unknown as battleProto.BattleProperties);
+
+        const restored = BattleDbMapper.toDomain({
+            ...BattleDbMapper.toPersistence(battle),
+            updatedAt: new Date(),
+            participants: [],
+        } as never);
+
+        expect(BattleProtoMapper.toProperties(restored).rating).toEqual([
+            {profileId: "p1", hitsDealt: 3, hitsTaken: 1, eliminations: 1},
+            {profileId: "bot-1", hitsDealt: 1, hitsTaken: 3, eliminations: 0},
+        ]);
+    });
+
+    test("строка БД старой битвы без рейтинга — пустой рейтинг", () => {
+        const battle = BattleProtoMapper.fromProperties({
+            id: "battle-1",
+            status: battleProto.BattleStatus.FINISHED,
+            playerIds: ["p1"],
+        } as unknown as battleProto.BattleProperties);
+
+        const restored = BattleDbMapper.toDomain({
+            ...BattleDbMapper.toPersistence(battle),
+            rating: null,
+            updatedAt: new Date(),
+            participants: [],
+        } as never);
+
+        expect(restored.rating).toEqual([]);
+        expect(BattleProtoMapper.toProperties(restored).rating).toEqual([]);
     });
 });
