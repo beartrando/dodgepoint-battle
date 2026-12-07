@@ -21,4 +21,3 @@ CREATE TABLE "battle_participants" (
 
 -- AddForeignKey
 ALTER TABLE "battle_participants" ADD CONSTRAINT "battle_participants_battle_id_fkey" FOREIGN KEY ("battle_id") REFERENCES "battles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
