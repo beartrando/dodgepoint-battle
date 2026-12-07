@@ -1,73 +1,30 @@
-import * as grpc from "@grpc/grpc-js";
+import GrpcServer from "@shared/grpc-server";
 import * as healthProto from '../../contracts/proto/common/health';
 import * as battleProto from '../../contracts/proto/battle';
-import logger from "@shared/logger";
 import BattleHandler from "./handlers/battle.handler";
 import HealthHandler from "./handlers/health.handler";
 
-export class GrpcService {
-    private readonly server: grpc.Server;
-
+export class GrpcService extends GrpcServer {
     constructor(
-        private readonly port: number,
-        private readonly battleHandler: BattleHandler,
-        private readonly healthHandler: HealthHandler,
+        port: number,
+        battleHandler: BattleHandler,
+        healthHandler: HealthHandler,
     ) {
-        this.server = new grpc.Server();
-    }
+        super({port});
 
-    async start(): Promise<void> {
-        return new Promise<void>(
-            (resolve, reject) => {
-                this.addServices();
-                this.server.bindAsync(
-                    `0.0.0.0:${this.port}`,
-                    grpc.ServerCredentials.createInsecure(),
-                    (err, port) => {
-                        if (err) {
-                            logger.error(
-                                {err},
-                                '❌ Failed to start gRPC',
-                            );
-
-                            return reject(err);
-                        }
-
-                        logger.info(
-                            `🟢 gRPC server started on port ${port}`,
-                        );
-                        resolve();
-                    },
-                );
-            },
-        );
-    }
-
-    stop() {
-        this.server.forceShutdown();
-    }
-
-    private registerBattleService() {
-        this.server.addService(battleProto.BattleService, {
-            get: this.battleHandler.get.bind(this.battleHandler),
-            getMany: this.battleHandler.getMany.bind(this.battleHandler),
-            getProperties: this.battleHandler.getProperties.bind(this.battleHandler),
-            findActiveProperties: this.battleHandler.findActiveProperties.bind(this.battleHandler),
+        this.register(battleProto.BattleService, {
+            get: battleHandler.get.bind(battleHandler),
+            getMany: battleHandler.getMany.bind(battleHandler),
+            getProperties: battleHandler.getProperties.bind(battleHandler),
+            findActiveProperties: battleHandler.findActiveProperties.bind(battleHandler),
         });
-    }
 
-    private registerHealthService() {
-        this.server.addService(healthProto.HealthService, {
-            check: this.healthHandler.check.bind(this.healthHandler),
-            status: this.healthHandler.status.bind(this.healthHandler),
-            livez: this.healthHandler.livez.bind(this.healthHandler),
-            readyz: this.healthHandler.readyz.bind(this.healthHandler),
+        this.register(healthProto.HealthService, {
+            check: healthHandler.check.bind(healthHandler),
+            status: healthHandler.status.bind(healthHandler),
+            livez: healthHandler.livez.bind(healthHandler),
+            readyz: healthHandler.readyz.bind(healthHandler),
         });
-    }
-
-    private addServices() {
-        this.registerBattleService();
-        this.registerHealthService();
     }
 }
 
