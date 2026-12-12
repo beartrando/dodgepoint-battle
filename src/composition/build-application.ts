@@ -101,7 +101,7 @@ function buildApplication() {
     const healthUseCase = new HealthUseCase(dbService, messageService, jobService);
     const statusUseCase = new StatusUseCase;
     const livezUseCase = new LivezUseCase;
-    const readyzUseCase = new ReadyzUseCase;
+    const readyzUseCase = new ReadyzUseCase(messageService);
 
     const battleHandler = new BattleHandler(
         battleGetUseCase,
