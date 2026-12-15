@@ -13,6 +13,7 @@ import type BattleRepository from "../../../domain/battle/battle.repository";
 import type BattleFindActiveUseCase from "../../../application/use-cases/battle/battle-find-active";
 import BattleDbMapper from "../../db/mappers/battle.mapper";
 import BattleProtoMapper from "../mappers/battle.proto.mapper";
+import GameEnum from "../../../domain/battle/enums/game.enum";
 
 function makeBattle(id: string, status: BattleStatusEnum): BattleEntity {
     return BattleEntity.create({
@@ -178,7 +179,10 @@ describe("BattleHandler: свойства битвы", () => {
 
         expect(err).toBeNull();
         expect(response.properties.id).toBe("battle-1");
-        expect(findActiveUseCase.execute).toHaveBeenCalledWith(new ProfileId("p1"), new BattleId("battle-1"));
+        expect(findActiveUseCase.execute).toHaveBeenCalledWith(new ProfileId("p1"), new BattleId("battle-1"), GameEnum.Dodgepoint);
+
+        await call("findActiveProperties", handler, {profileId: "p1", battleId: "", game: battleProto.Game.GAME_SPIN_SWORD});
+        expect(findActiveUseCase.execute).toHaveBeenLastCalledWith(new ProfileId("p1"), null, GameEnum.SpinSword);
     });
 
     test("свойства из Kafka: карта пустая, пока битва не в engine; даты из JSON-строк", () => {
@@ -224,33 +228,20 @@ describe("BattleHandler: свойства битвы", () => {
             ],
         } as unknown as battleProto.BattleProperties);
 
+        // TASK-58: счётчики хранятся в участниках; рейтинг — участники в бою.
+        const counters = BattleDbMapper.countersToPersistence(battle);
         const restored = BattleDbMapper.toDomain({
             ...BattleDbMapper.toPersistence(battle),
             updatedAt: new Date(),
-            participants: [],
+            participants: [
+                ...counters.map(row => ({...row, battleId: "battle-1", state: "Active", lives: 3, isBot: false})),
+                {battleId: "battle-1", profileId: "gone", state: "Left", lives: 0, isBot: false, hitsDealt: 9, hitsTaken: 9, eliminations: 9},
+            ],
         } as never);
 
         expect(BattleProtoMapper.toProperties(restored).rating).toEqual([
             {profileId: "p1", hitsDealt: 3, hitsTaken: 1, eliminations: 1},
             {profileId: "bot-1", hitsDealt: 1, hitsTaken: 3, eliminations: 0},
         ]);
-    });
-
-    test("строка БД старой битвы без рейтинга — пустой рейтинг", () => {
-        const battle = BattleProtoMapper.fromProperties({
-            id: "battle-1",
-            status: battleProto.BattleStatus.FINISHED,
-            playerIds: ["p1"],
-        } as unknown as battleProto.BattleProperties);
-
-        const restored = BattleDbMapper.toDomain({
-            ...BattleDbMapper.toPersistence(battle),
-            rating: null,
-            updatedAt: new Date(),
-            participants: [],
-        } as never);
-
-        expect(restored.rating).toEqual([]);
-        expect(BattleProtoMapper.toProperties(restored).rating).toEqual([]);
     });
 });

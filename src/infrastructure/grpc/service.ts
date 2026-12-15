@@ -17,6 +17,9 @@ export class GrpcService extends GrpcServer {
             getMany: battleHandler.getMany.bind(battleHandler),
             getProperties: battleHandler.getProperties.bind(battleHandler),
             findActiveProperties: battleHandler.findActiveProperties.bind(battleHandler),
+            history: battleHandler.history.bind(battleHandler),
+            details: battleHandler.details.bind(battleHandler),
+            stats: battleHandler.stats.bind(battleHandler),
         });
 
         this.register(healthProto.HealthService, {

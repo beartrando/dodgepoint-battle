@@ -30,6 +30,7 @@ import timeoutConfig from "../infrastructure/timer/config/config";
 import BattlePropertiesUpdateUseCase from "../application/use-cases/battle/battle-properties-update";
 import BattlePropertiesConsumer from "../infrastructure/message/consumers/battle-properties";
 import MatchmakingMatchedConsumer from "../infrastructure/message/consumers/matchmaking-matched";
+import BattleHistoryUseCase from "../application/use-cases/battle/battle-history";
 import BattleFindActiveUseCase from "../application/use-cases/battle/battle-find-active";
 
 
@@ -108,6 +109,7 @@ function buildApplication() {
         battleGetManyUseCase,
         battleRepository,
         new BattleFindActiveUseCase(battleRepository),
+        new BattleHistoryUseCase(battleRepository),
     );
 
     const healthHandler = new HealthHandler(healthUseCase, statusUseCase, livezUseCase, readyzUseCase);

@@ -3,6 +3,7 @@ import UseCaseInterface from "../interfaces/use-case.interface";
 import BattleProtoMapper from "../../grpc/mappers/battle.proto.mapper";
 import BattlePropertiesUpdateUseCase from "../../../application/use-cases/battle/battle-properties-update";
 import logger from "@shared/logger";
+import gameFromProto from "../../grpc/mappers/game.proto.mapper";
 
 /**
  * matchmaking.matched: битва ушла в engine — свойства, рождённые в matchmaking,
@@ -26,7 +27,7 @@ export class MatchmakingMatchedConsumer implements UseCaseInterface<matchmakingP
             if (!message.battle?.id || !message.battle.playerIds?.length) {
                 return;
             }
-            await this.propertiesUseCase.matched(BattleProtoMapper.fromProperties(message.battle));
+            await this.propertiesUseCase.matched(BattleProtoMapper.fromProperties(message.battle), message.training === true, gameFromProto(message.game));
         } catch (error) {
             logger.error(`[Kafka] Failed to process message`, {
                 rawValue: message.battle?.id,

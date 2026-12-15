@@ -25,6 +25,22 @@ enum ParticipantState {
   Left
 }
 
+// Почему участник не в бою (TASK-58).
+/// Игра клиента (TASK-60).
+enum Game {
+  Dodgepoint
+  SpinSword
+}
+
+enum ParticipantExitReason {
+  Eliminated
+  Left
+  Disconnected
+  Idle
+  NotStarted
+  BattleFinished
+}
+
 // Битва: свойства (BattleProperties — из matchmaking.matched и engine.battle_properties)
 // и статистика участников (из снимков engine.battle_updated). Состояние арены не хранится.
 model Battle {
@@ -33,8 +49,10 @@ model Battle {
   botIds       String[]            @default([]) @map("bot_ids")
   // Кто сейчас в битве: принятые и подключившиеся, без вышедших и выбывших.
   activePlayerIds String[]         @default([]) @map("active_player_ids")
-  // Рейтинг битвы (DODGEPOINT-19): [{profileId, hitsDealt, hitsTaken, eliminations}].
-  rating       Json                @default("[]") @map("rating")
+  // Тренировка (TASK-2): из matchmaking.matched; в истории игрока не показывается (TASK-59).
+  training     Boolean             @default(false) @map("training")
+  /// Игра клиента (TASK-60): история и статистика ведутся по играм.
+  game         Game     @default(Dodgepoint)
   status       BattleStatus        @map("status")
   // Карта арены; пусто, пока битва не в engine.
   mapWidth     Float?              @map("map_width")
@@ -43,19 +61,43 @@ model Battle {
   updatedAt    DateTime            @updatedAt @map("updated_at")
   finishedAt   DateTime?           @map("finished_at")
   participants BattleParticipant[]
+  entries      BattleParticipantEntry[]
 
   @@map("battles")
 }
 
-// Статистика участника на момент последнего обновления битвы.
+// Статистика участника на момент последнего обновления битвы. Счётчики (TASK-58,
+// вместо battles.rating) — за последнюю сессию в битве, по свойствам engine; рейтинг
+// битвы (API) — строки участников в бою.
 model BattleParticipant {
-  battleId  String           @map("battle_id")
-  profileId String           @map("profile_id")
-  state     ParticipantState @map("state")
-  lives     Int              @map("lives")
-  battle    Battle           @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  battleId     String           @map("battle_id")
+  profileId    String           @map("profile_id")
+  state        ParticipantState @map("state")
+  lives        Int              @map("lives")
+  isBot        Boolean          @default(false) @map("is_bot")
+  hitsDealt    Int              @default(0) @map("hits_dealt")
+  hitsTaken    Int              @default(0) @map("hits_taken")
+  eliminations Int              @default(0) @map("eliminations")
+  battle       Battle           @relation(fields: [battleId], references: [id], onDelete: Cascade)
 
   @@id([battleId, profileId])
   @@index([profileId, state])
   @@map("battle_participants")
+}
+
+// Вход участника в битву (TASK-58): строка на каждый вход, повторный вход — новая строка.
+// left_at пусто — участник в бою.
+model BattleParticipantEntry {
+  id         String                 @id @default(uuid())
+  battleId   String                 @map("battle_id")
+  profileId  String                 @map("profile_id")
+  isBot      Boolean                @default(false) @map("is_bot")
+  joinedAt   DateTime               @map("joined_at")
+  leftAt     DateTime?              @map("left_at")
+  exitReason ParticipantExitReason? @map("exit_reason")
+  battle     Battle                 @relation(fields: [battleId], references: [id], onDelete: Cascade)
+
+  @@index([battleId, profileId])
+  @@index([profileId, joinedAt])
+  @@map("battle_participant_entries")
 }

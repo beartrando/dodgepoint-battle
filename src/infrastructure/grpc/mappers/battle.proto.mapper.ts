@@ -6,6 +6,7 @@ import BattlePlayerIds from "../../../domain/battle/value-objects/battle-player-
 import BattleParticipantResult from "../../../domain/battle/value-objects/battle-participant-result.vo";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import BattleStatusProtoMapper from "./battle/battle-status.proto.mapper";
+import ExitReasonProtoMapper from "./battle/exit-reason.proto.mapper";
 import BattleRatingRow from "../../../domain/battle/value-objects/battle-rating-row.vo";
 import ParticipantStateProtoMapper from "./battle/participant-state.proto.mapper";
 
@@ -74,11 +75,16 @@ export class BattleProtoMapper {
         return {
             id: new BattleId(battle.id),
             status: BattleStatusProtoMapper.toDomain(battle.status),
-            participants: (battle.participants ?? []).map(participant => BattleParticipantResult.create({
-                profileId: new ProfileId(participant.profileId),
-                state: ParticipantStateProtoMapper.toDomain(participant.state),
-                lives: Math.max(0, participant.lives ?? 0),
-            })),
+            participants: (battle.participants ?? []).map(participant => {
+                const state = ParticipantStateProtoMapper.toDomain(participant.state);
+
+                return BattleParticipantResult.create({
+                    profileId: new ProfileId(participant.profileId),
+                    state,
+                    lives: Math.max(0, participant.lives ?? 0),
+                    exitReason: ExitReasonProtoMapper.toDomain(participant.exitReason, state),
+                });
+            }),
         };
     }
 }

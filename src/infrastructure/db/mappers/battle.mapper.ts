@@ -1,4 +1,4 @@
-import {Battle, BattleParticipant} from "@prisma/client";
+import {Battle, BattleParticipant, ParticipantState} from "@prisma/client";
 
 import BattleEntity from "../../../domain/battle/battle.entity";
 import BattlePlayerIds from "../../../domain/battle/value-objects/battle-player-ids.vo";
@@ -9,14 +9,16 @@ import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import BattleId from "../../../domain/battle/value-objects/battle-id.vo";
 import BattleRatingRow from "../../../domain/battle/value-objects/battle-rating-row.vo";
 
-/** Строка рейтинга в JSON-колонке battles.rating. */
-type RatingRowDb = { profileId: string; hitsDealt: number; hitsTaken: number; eliminations: number };
-
 export type BattleWithParticipants = Battle & { participants: BattleParticipant[] };
 
-type BattleSaveData = Omit<Battle, "updatedAt" | "rating"> & { rating: RatingRowDb[] };
+// training и game не пишутся из свойств: их задаёт только matchmaking.matched (createIfMissing).
+type BattleSaveData = Omit<Battle, "updatedAt" | "training" | "game">;
 
-type BattleParticipantSaveData = Omit<BattleParticipant, "battleId">;
+/** Состояние участника из снимка; счётчики и признак бота пишутся отдельно. */
+type BattleParticipantSaveData = Pick<BattleParticipant, "profileId" | "state" | "lives">;
+
+/** Счётчики участника из рейтинга свойств битвы (TASK-58). */
+export type ParticipantCountersSaveData = Pick<BattleParticipant, "profileId" | "hitsDealt" | "hitsTaken" | "eliminations">;
 
 export class BattleDbMapper {
 
@@ -26,12 +28,6 @@ export class BattleDbMapper {
             playerIds: battle.playerIds.value.map((id: ProfileId) => id.value),
             botIds: battle.botIds.map(id => id.value),
             activePlayerIds: battle.activePlayerIds.map(id => id.value),
-            rating: battle.rating.map((row): RatingRowDb => ({
-                profileId: row.profileId.value,
-                hitsDealt: row.hitsDealt,
-                hitsTaken: row.hitsTaken,
-                eliminations: row.eliminations,
-            })),
             status: BattleStatusMapper.toPersistence(battle.status),
             mapWidth: battle.map?.width ?? null,
             mapHeight: battle.map?.height ?? null,
@@ -48,18 +44,33 @@ export class BattleDbMapper {
         }));
     }
 
+    static countersToPersistence(battle: BattleEntity): ParticipantCountersSaveData[] {
+        return battle.rating.map(row => ({
+            profileId: row.profileId.value,
+            hitsDealt: row.hitsDealt,
+            hitsTaken: row.hitsTaken,
+            eliminations: row.eliminations,
+        }));
+    }
+
+    /**
+     * Рейтинг битвы (API не меняется, TASK-58): строки участников в бою — как
+     * присылал engine (вышел или выбыл — строки нет; после завершения — кто был в бою).
+     */
     static toDomain(battle: BattleWithParticipants): BattleEntity {
         return BattleEntity.create({
             id: new BattleId(battle.id),
             playerIds: new BattlePlayerIds(battle.playerIds.map((id: string) => new ProfileId(id))),
             botIds: battle.botIds.map(id => new ProfileId(id)),
             activePlayerIds: battle.activePlayerIds.map(id => new ProfileId(id)),
-            rating: (Array.isArray(battle.rating) ? battle.rating as RatingRowDb[] : []).map(row => BattleRatingRow.create({
-                profileId: new ProfileId(row.profileId),
-                hitsDealt: row.hitsDealt,
-                hitsTaken: row.hitsTaken,
-                eliminations: row.eliminations,
-            })),
+            rating: battle.participants
+                .filter(participant => participant.state === ParticipantState.Active)
+                .map(participant => BattleRatingRow.create({
+                    profileId: new ProfileId(participant.profileId),
+                    hitsDealt: participant.hitsDealt,
+                    hitsTaken: participant.hitsTaken,
+                    eliminations: participant.eliminations,
+                })),
             status: BattleStatusMapper.toDomain(battle.status),
             map: battle.mapWidth !== null && battle.mapHeight !== null
                 ? {width: battle.mapWidth, height: battle.mapHeight}

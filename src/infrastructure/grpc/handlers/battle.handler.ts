@@ -9,6 +9,9 @@ import BattleId from "../../../domain/battle/value-objects/battle-id.vo";
 import ProfileId from "../../../domain/profile/value-objects/profile-id.vo";
 import BattleRepository from "../../../domain/battle/battle.repository";
 import BattleFindActiveUseCase from "../../../application/use-cases/battle/battle-find-active";
+import BattleHistoryUseCase from "../../../application/use-cases/battle/battle-history";
+import HistoryProtoMapper from "../mappers/battle/history.proto.mapper";
+import gameFromProto from "../mappers/game.proto.mapper";
 
 
 export class BattleHandler {
@@ -17,7 +20,60 @@ export class BattleHandler {
         private readonly getManyUseCase: BattleGetManyUseCase,
         private readonly battleRepository: BattleRepository,
         private readonly findActiveUseCase: BattleFindActiveUseCase,
+        private readonly historyUseCase?: BattleHistoryUseCase,
     ) {
+    }
+
+    /** История боёв игрока (TASK-59). */
+    async history(
+        call: grpc.ServerUnaryCall<battleProto.BattleHistoryRequest, battleProto.BattleHistoryResponse>,
+        callback: grpc.sendUnaryData<battleProto.BattleHistoryResponse>
+    ) {
+        try {
+            const {profileId, limit, before, game} = call.request;
+            const page = profileId && this.historyUseCase
+                ? await this.historyUseCase.history(new ProfileId(profileId), limit ?? 0, before ? new Date(before) : null, new Date(), gameFromProto(game))
+                : {items: [], nextBefore: null};
+
+            callback(null, battleProto.BattleHistoryResponse.create({history: HistoryProtoMapper.history(page.items, page.nextBefore)}));
+        } catch (err: any) {
+            logger.log(err);
+            callbackError(callback, err);
+        }
+    }
+
+    /** Участники боя со счётчиками и причиной выхода (TASK-59); бой неизвестен — пусто. */
+    async details(
+        call: grpc.ServerUnaryCall<battleProto.BattleIdRequest, battleProto.BattleDetailsResponse>,
+        callback: grpc.sendUnaryData<battleProto.BattleDetailsResponse>
+    ) {
+        try {
+            const {battleId} = call.request;
+            const details = battleId && this.historyUseCase ? await this.historyUseCase.details(new BattleId(battleId)) : null;
+
+            callback(null, battleProto.BattleDetailsResponse.create({
+                details: details ? HistoryProtoMapper.details(details) : undefined,
+            }));
+        } catch (err: any) {
+            logger.log(err);
+            callbackError(callback, err);
+        }
+    }
+
+    /** Статистика игрока (TASK-59). */
+    async stats(
+        call: grpc.ServerUnaryCall<battleProto.BattleStatsRequest, battleProto.BattleStatsResponse>,
+        callback: grpc.sendUnaryData<battleProto.BattleStatsResponse>
+    ) {
+        try {
+            const {profileId, game} = call.request;
+            const stats = profileId && this.historyUseCase ? await this.historyUseCase.stats(new ProfileId(profileId), gameFromProto(game)) : null;
+
+            callback(null, battleProto.BattleStatsResponse.create({stats: stats ? HistoryProtoMapper.stats(stats) : battleProto.BattleStats.create()}));
+        } catch (err: any) {
+            logger.log(err);
+            callbackError(callback, err);
+        }
     }
 
     /** Свойства битвы; битва неизвестна — пустой ответ. */
@@ -44,9 +100,9 @@ export class BattleHandler {
         callback: grpc.sendUnaryData<battleProto.BattlePropertiesResponse>
     ) {
         try {
-            const {profileId, battleId} = call.request;
+            const {profileId, battleId, game} = call.request;
             const battle = profileId
-                ? await this.findActiveUseCase.execute(new ProfileId(profileId), battleId ? new BattleId(battleId) : null)
+                ? await this.findActiveUseCase.execute(new ProfileId(profileId), battleId ? new BattleId(battleId) : null, gameFromProto(game))
                 : null;
 
             callback(null, battleProto.BattlePropertiesResponse.create({
